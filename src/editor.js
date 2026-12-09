@@ -429,7 +429,7 @@ async function findTextRuns(v) {
   const content = await v.pdfPage.getTextContent();
   const runs = [];
   for (const item of content.items) {
-    if (!item.str) continue;
+    if (!item.str.trim()) continue;
     const t = pdfjs.Util.transform(v.vp.transform, item.transform);
     if (Math.abs(t[1]) > 0.01 || Math.abs(t[2]) > 0.01 || t[0] <= 0) continue;
     const size = Math.hypot(t[2], t[3]);
