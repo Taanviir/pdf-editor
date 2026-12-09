@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>PDF Editor</title>
+<!--STYLE-->
+</head>
+<body>
+<header class="topbar">
+  <h1>PDF Editor</h1>
+  <button type="button" id="open-btn" class="primary">Add files…</button>
+  <input type="file" id="open-input" accept="application/pdf,.pdf,image/*" multiple hidden>
+  <span class="spacer"></span>
+  <button type="button" id="undo-btn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+  <button type="button" id="redo-btn" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
+  <button type="button" id="export-btn" class="primary" disabled>Export…</button>
+  <button type="button" id="close-btn" disabled>Close</button>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="Pages">
+    <div class="page-actions" role="toolbar" aria-label="Page actions">
+      <button type="button" data-page-action="rotate-left" title="Rotate left">⟲</button>
+      <button type="button" data-page-action="rotate-right" title="Rotate right">⟳</button>
+      <button type="button" data-page-action="up" title="Move up (Alt+↑)">↑</button>
+      <button type="button" data-page-action="down" title="Move down (Alt+↓)">↓</button>
+      <button type="button" data-page-action="duplicate" title="Duplicate">Copy</button>
+      <button type="button" data-page-action="blank" title="Insert blank page after">+ Blank</button>
+      <button type="button" data-page-action="delete" title="Delete selected pages" class="danger">Delete</button>
+    </div>
+    <p class="hint" id="selection-hint">Ctrl-click or Shift-click to select several pages.</p>
+    <ol class="page-list" id="page-list"></ol>
+  </aside>
+
+  <main class="main">
+    <div class="toolbar" role="toolbar" aria-label="Editing tools">
+      <div class="tools" id="tools">
+        <button type="button" data-tool="select" aria-pressed="true" title="Select, move and resize (V)">Select</button>
+        <button type="button" data-tool="text" aria-pressed="false" title="Click on the page to add text (T)">Add text</button>
+        <button type="button" data-tool="edittext" aria-pressed="false" title="Click existing text to replace it. The old text is covered, not removed.">Edit text</button>
+        <button type="button" data-tool="highlight" aria-pressed="false" title="Drag to highlight (H)">Highlight</button>
+        <button type="button" data-tool="outline" aria-pressed="false" title="Drag to draw a box">Box</button>
+        <button type="button" data-tool="whiteout" aria-pressed="false" title="Drag to cover something with white">Whiteout</button>
+        <button type="button" data-tool="image" aria-pressed="false" title="Pick an image, then click to place it">Image</button>
+        <button type="button" data-tool="signature" aria-pressed="false" title="Draw a signature, then click to place it">Signature</button>
+      </div>
+      <div class="props" id="props" hidden>
+        <label>Color <input type="color" id="prop-color"></label>
+        <label class="text-only">Size <input type="number" id="prop-size" min="4" max="200" step="1"></label>
+        <label class="text-only">Font
+          <select id="prop-font">
+            <option value="sans">Sans</option>
+            <option value="serif">Serif</option>
+            <option value="mono">Mono</option>
+          </select>
+        </label>
+        <button type="button" id="prop-delete" class="danger">Delete</button>
+      </div>
+      <span class="spacer"></span>
+      <div class="zoom">
+        <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" id="zoom-fit">Fit</button>
+        <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+
+    <div class="scroller" id="scroller">
+      <div class="empty" id="empty">
+        <p class="empty-title">Drop PDFs or images here</p>
+        <p>or <button type="button" class="link" id="empty-open">choose files</button>. Files stay on this device.</p>
+      </div>
+      <div class="stage" id="stage" hidden>
+        <div class="forms-layer" id="forms-layer"></div>
+        <div class="hits-layer" id="hits-layer"></div>
+        <div class="ann-layer" id="ann-layer"></div>
+      </div>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </main>
+</div>
+
+<div class="drop-overlay" id="drop-overlay" hidden>Drop to add</div>
+
+<dialog id="export-dialog" aria-labelledby="export-title" closedby="any">
+  <form method="dialog" id="export-form">
+    <h1 id="export-title">Export</h1>
+    <fieldset>
+      <legend>Pages</legend>
+      <label><input type="radio" name="range" value="all" checked> All pages</label>
+      <label><input type="radio" name="range" value="selected"> Selected pages (<span id="export-selected-count">0</span>)</label>
+    </fieldset>
+    <fieldset>
+      <legend>Save as</legend>
+      <label><input type="radio" name="format" value="pdf" checked> One PDF</label>
+      <label><input type="radio" name="format" value="split"> Separate PDFs, every <input type="number" name="every" value="1" min="1" class="inline-num" aria-label="Pages per file"> page(s)</label>
+      <label><input type="radio" name="format" value="png"> PNG images, one per page</label>
+      <label><input type="radio" name="format" value="jpeg"> JPEG images, one per page</label>
+    </fieldset>
+    <fieldset>
+      <legend>Size</legend>
+      <label><input type="checkbox" name="shrink"> Shrink file size</label>
+      <p class="hint">Turns each page into a picture. Text will no longer be selectable or searchable.</p>
+      <label>Resolution
+        <select name="dpi">
+          <option value="72">72 dpi (smallest)</option>
+          <option value="110">110 dpi</option>
+          <option value="150" selected>150 dpi</option>
+          <option value="200">200 dpi</option>
+          <option value="300">300 dpi (print)</option>
+        </select>
+      </label>
+      <label>JPEG quality <input type="range" name="quality" min="0.3" max="0.95" step="0.05" value="0.7"></label>
+    </fieldset>
+    <label class="filename">File name <input type="text" name="filename" required></label>
+    <div class="dialog-actions">
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button value="export" class="primary" autofocus>Export</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="signature-dialog" aria-labelledby="signature-title">
+  <form method="dialog">
+    <h1 id="signature-title">Draw your signature</h1>
+    <canvas id="signature-pad" width="600" height="200" aria-label="Signature drawing area"></canvas>
+    <div class="dialog-actions">
+      <button type="button" id="signature-clear">Clear</button>
+      <span class="spacer"></span>
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button value="use" class="primary">Use signature</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="close-dialog" aria-labelledby="close-title" aria-describedby="close-desc">
+  <form method="dialog">
+    <h1 id="close-title">Close without exporting?</h1>
+    <p id="close-desc">Your changes haven't been exported and will be lost.</p>
+    <div class="dialog-actions">
+      <button value="cancel" autofocus>Keep editing</button>
+      <button value="close" class="danger">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<input type="file" id="image-input" accept="image/*" hidden>
+<!--SCRIPT-->
+</body>
+</html>

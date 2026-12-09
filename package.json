@@ -1,0 +1,17 @@
+{
+  "name": "pdf-editor",
+  "version": "1.0.0",
+  "description": "A PDF editor in a single HTML file that runs in your browser",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "private": true
+}
